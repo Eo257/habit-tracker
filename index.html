@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>습관 트래커</title>
+  <style>
+    /* 디자인은 3단계에서 작성한다. */
+  </style>
+</head>
+<body>
+  <main>
+    <h1>습관 트래커</h1>
+
+    <!-- 오늘 완료 수 -->
+    <p id="today-count">0/2 완료</p>
+
+    <!-- 습관 추가 -->
+    <form id="add-form">
+      <input type="text" id="habit-input" placeholder="습관 이름을 입력하세요" aria-label="습관 이름" autocomplete="off">
+      <button type="submit">추가</button>
+    </form>
+
+    <!-- 습관 목록 (아래 두 항목은 예시이며 2단계에서 지운다) -->
+    <ul id="habit-list">
+      <li class="habit">
+        <h2 class="habit-name">물 마시기</h2>
+        <button type="button" class="today-button" aria-pressed="false">오늘 체크</button>
+        <ol class="week" aria-label="지난 7일">
+          <li><button type="button" class="day" aria-pressed="false">6일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">5일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">4일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">3일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">2일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">어제</button></li>
+          <li><button type="button" class="day" aria-pressed="false">오늘</button></li>
+        </ol>
+        <p class="streak">연속 0일</p>
+        <button type="button" class="delete-button">삭제</button>
+      </li>
+      <li class="habit">
+        <h2 class="habit-name">운동</h2>
+        <button type="button" class="today-button" aria-pressed="false">오늘 체크</button>
+        <ol class="week" aria-label="지난 7일">
+          <li><button type="button" class="day" aria-pressed="false">6일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">5일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">4일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">3일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">2일 전</button></li>
+          <li><button type="button" class="day" aria-pressed="false">어제</button></li>
+          <li><button type="button" class="day" aria-pressed="false">오늘</button></li>
+        </ol>
+        <p class="streak">연속 0일</p>
+        <button type="button" class="delete-button">삭제</button>
+      </li>
+    </ul>
+  </main>
+
+  <script>
+    // 기능은 2단계에서 작성한다.
+  </script>
+</body>
+</html>
