@@ -5,37 +5,342 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>습관 트래커</title>
   <style>
-    /* 체크 상태를 보여주는 최소 스타일. 나머지 디자인은 3단계에서 작성한다. */
-    .week {
+    /* 아기자기한 픽셀 게임 느낌: 두꺼운 계단 모서리, 눌리는 버튼, 도트 그림.
+       외부 글꼴·그림 파일 없이 CSS와 코드로 그린 도트만 사용한다. */
+    :root {
+      color-scheme: light;
+
+      --ink: #3d2b56;
+      --panel: #fffaf0;
+      --sky: #cdeeff;
+      --sky-light: #daf4ff;
+      --pink: #ffa8c5;
+      --pink-light: #ffd9e6;
+      --yellow: #ffe066;
+      --green: #7ee06b;
+      --gray: #cfcbd8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--sky);
+      background-image: conic-gradient(var(--sky-light) 25%, transparent 0 50%, var(--sky-light) 0 75%, transparent 0);
+      background-size: 32px 32px;
+      color: var(--ink);
+      font-family: Menlo, 'Apple SD Gothic Neo', 'Malgun Gothic', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    main {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 24px 14px 48px;
       display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    h1,
+    h2,
+    p,
+    ul,
+    ol {
+      margin: 0;
       padding: 0;
+    }
+
+    ul,
+    ol {
       list-style: none;
     }
 
+    input,
+    button {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 3px dashed var(--ink);
+      outline-offset: 5px;
+    }
+
+    svg {
+      display: block;
+    }
+
+    /* 모서리가 한 칸 비어 있는 도트 창 */
+    .pixel-box {
+      margin: 0 4px;
+      background: var(--panel);
+      box-shadow:
+        -4px 0 0 var(--ink),
+        4px 0 0 var(--ink),
+        0 -4px 0 var(--ink),
+        0 4px 0 var(--ink),
+        0 10px 0 rgb(61 43 86 / 0.18);
+    }
+
+    /* ---- 상단 상태창 ---- */
+    .hud {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px;
+      background: var(--pink-light);
+    }
+
+    #mascot {
+      flex: none;
+      width: 72px;
+      animation: hop 1s steps(1) infinite;
+    }
+
+    @keyframes hop {
+      50% { transform: translateY(-4px); }
+    }
+
+    .hud-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    h1 {
+      font-size: 17px;
+    }
+
+    #today-count {
+      font-size: 28px;
+      line-height: 1.3;
+    }
+
+    #energy {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    #energy span {
+      width: 18px;
+      height: 14px;
+      border: 3px solid var(--ink);
+      background: var(--panel);
+    }
+
+    #energy span.on {
+      background: var(--yellow);
+    }
+
+    /* ---- 습관 추가 ---- */
+    #add-form {
+      display: flex;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    #habit-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      padding: 0 10px;
+      border: 3px solid var(--ink);
+      border-radius: 0;
+      background: #fff;
+      font-size: 16px;
+    }
+
+    #habit-input::placeholder {
+      color: #7d6f94;
+    }
+
+    /* ---- 누르면 내려가는 게임 버튼 ---- */
+    .pixel-button {
+      min-height: 44px;
+      padding: 0 14px;
+      border: 3px solid var(--ink);
+      border-radius: 0;
+      background: var(--yellow);
+      box-shadow: inset 0 -4px 0 rgb(61 43 86 / 0.22), 0 4px 0 var(--ink);
+    }
+
+    .pixel-button:active {
+      transform: translateY(4px);
+      box-shadow: inset 0 -4px 0 rgb(61 43 86 / 0.22);
+    }
+
+    /* ---- 습관 카드 ---- */
+    #habit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .habit {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    .habit-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .heart {
+      flex: none;
+      width: 27px;
+    }
+
+    .habit-name {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: 18px;
+    }
+
+    .today-button {
+      background: var(--pink);
+    }
+
+    .today-button[aria-pressed="true"] {
+      background: var(--green);
+    }
+
+    /* 지난 7일: 한 날은 초록, 안 한 날은 회색 */
+    .week {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+
     .day {
-      min-width: 56px;
-      background: #ddd;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 52px;
+      padding: 0;
+      border: 3px solid var(--ink);
+      background: var(--gray);
+      box-shadow: inset 0 -4px 0 rgb(61 43 86 / 0.18);
+      font-size: 11px;
+      line-height: 1.3;
     }
 
     .day[aria-pressed="true"] {
-      background: #1e7d32;
-      color: #fff;
+      background: var(--green);
+    }
+
+    .day-mark {
+      height: 18px;
+      font-size: 15px;
+    }
+
+    .habit-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flame {
+      flex: none;
+      width: 21px;
+    }
+
+    .streak {
+      flex: 1;
+    }
+
+    .delete-button {
+      min-height: 36px;
+      padding: 0 10px;
+      background: var(--panel);
+      font-size: 12px;
+    }
+
+    /* 좁은 화면: 날짜 글자가 칸 안에 들어가게 한다. */
+    @media (max-width: 420px) {
+      .habit {
+        padding: 14px 8px;
+      }
+
+      .week {
+        gap: 3px;
+      }
+
+      .day {
+        border-width: 2px;
+        font-size: 10px;
+        letter-spacing: -0.8px;
+      }
+    }
+
+    .delete-confirm {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .delete-message {
+      flex: 1 1 100%;
+    }
+
+    .confirm-delete-button,
+    .cancel-delete-button {
+      flex: 1;
+    }
+
+    .confirm-delete-button {
+      background: var(--pink);
+    }
+
+    .cancel-delete-button {
+      background: var(--panel);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #mascot {
+        animation: none;
+      }
     }
   </style>
 </head>
 <body>
   <main>
-    <h1>습관 트래커</h1>
-
-    <!-- 오늘 완료 수 -->
-    <p id="today-count">0/0 완료</p>
+    <!-- 제목과 오늘 완료 수 -->
+    <header class="hud pixel-box">
+      <div id="mascot" aria-hidden="true"></div>
+      <div class="hud-text">
+        <h1>습관 트래커</h1>
+        <p id="today-count">0/0 완료</p>
+        <div id="energy" aria-hidden="true"></div>
+      </div>
+    </header>
 
     <!-- 습관 추가 -->
-    <form id="add-form">
+    <form id="add-form" class="pixel-box">
       <input type="text" id="habit-input" placeholder="습관 이름을 입력하세요" aria-label="습관 이름" autocomplete="off">
-      <button type="submit">추가</button>
+      <button type="submit" class="pixel-button">추가</button>
     </form>
 
     <!-- 습관 목록 -->
@@ -50,6 +355,69 @@
     const input = document.getElementById('habit-input');
     const list = document.getElementById('habit-list');
     const todayCount = document.getElementById('today-count');
+    const mascot = document.getElementById('mascot');
+    const energy = document.getElementById('energy');
+
+    // ---- 도트 그림 (한 글자가 한 칸, 점은 빈 칸) ----
+
+    const COLORS = {
+      k: '#3d2b56', // 외곽선
+      p: '#ffa8c5', // 고양이 털
+      c: '#ff6f9c', // 볼
+      w: '#ffffff',
+      r: '#ff5c7a', // 하트
+      g: '#cfcbd8', // 꺼진 상태
+      o: '#ff9f40', // 불꽃 바깥
+      y: '#ffe066'  // 불꽃 안쪽
+    };
+
+    const CAT_TOP = ['.kk......kk.', 'kppk....kppk', 'kpppkkkkpppk', 'kppppppppppk'];
+    const CAT_BOTTOM = ['kcppkkkkppck', 'kppppppppppk', '.kppppppppk.', '..kkkkkkkk..'];
+    const CAT_NORMAL = [...CAT_TOP, 'kppkppppkppk', 'kppkppppkppk', ...CAT_BOTTOM];
+    const CAT_HAPPY = [...CAT_TOP, 'kppkppppkppk', 'kpkpkppkpkpk', ...CAT_BOTTOM]; // 눈웃음
+
+    const HEART = [
+      '.kk...kk.',
+      'krrk.krrk',
+      'krwrkrrrk',
+      'krrrrrrrk',
+      '.krrrrrk.',
+      '..krrrk..',
+      '...krk...',
+      '....k....'
+    ];
+
+    const FLAME = [
+      '...k...',
+      '..kok..',
+      '..kook.',
+      '.kooook',
+      'kooyook',
+      'koyyyok',
+      'koyyyok',
+      '.koyok.',
+      '..kkk..'
+    ];
+
+    function createSprite(rows, colors = COLORS) {
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNamespace, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${rows[0].length} ${rows.length}`);
+      svg.setAttribute('shape-rendering', 'crispEdges');
+      rows.forEach((row, y) => {
+        [...row].forEach((letter, x) => {
+          if (!colors[letter]) return;
+          const dot = document.createElementNS(svgNamespace, 'rect');
+          dot.setAttribute('x', x);
+          dot.setAttribute('y', y);
+          dot.setAttribute('width', 1);
+          dot.setAttribute('height', 1);
+          dot.setAttribute('fill', colors[letter]);
+          svg.append(dot);
+        });
+      });
+      return svg;
+    }
 
     let habits = loadHabits();
     let shownDate = toDateKey(new Date()); // 지금 화면이 기준으로 삼은 날짜
@@ -135,8 +503,14 @@
       return button;
     }
 
+    function createIcon(className) {
+      const icon = createElement('span', className);
+      icon.setAttribute('aria-hidden', 'true');
+      return icon;
+    }
+
     function createHabitElement(habit) {
-      const item = createElement('li', 'habit');
+      const item = createElement('li', 'habit pixel-box');
       item.dataset.id = habit.id;
 
       const week = createElement('ol', 'week');
@@ -149,13 +523,26 @@
         week.append(cell);
       }
 
-      item.append(
-        createElement('h2', 'habit-name', habit.name),
-        createButton('today-button'),
-        week,
+      const header = createElement('div', 'habit-header');
+      header.append(createIcon('heart'), createElement('h2', 'habit-name', habit.name));
+
+      const footer = createElement('div', 'habit-footer');
+      footer.append(
+        createIcon('flame'),
         createElement('p', 'streak'),
-        createButton('delete-button', '삭제')
+        createButton('delete-button pixel-button', '삭제')
       );
+
+      // 브라우저의 confirm() 창은 일부 미리보기 환경에서 자동으로 취소되므로 카드 안에서 확인받는다.
+      const confirmRow = createElement('div', 'delete-confirm');
+      confirmRow.hidden = true;
+      confirmRow.append(
+        createElement('p', 'delete-message', '기록도 함께 지워져요. 삭제할까요?'),
+        createButton('confirm-delete-button pixel-button', '삭제하기'),
+        createButton('cancel-delete-button pixel-button', '취소')
+      );
+
+      item.append(header, createButton('today-button pixel-button'), week, footer, confirmRow);
       updateHabitElement(item, habit);
       return item;
     }
@@ -176,15 +563,33 @@
         const label = key === shownDate ? '오늘' : `${month}/${day}`;
         button.setAttribute('aria-pressed', String(done));
         button.setAttribute('aria-label', `${month}월 ${day}일 ${done ? '함' : '안 함'}`);
-        button.textContent = done ? `✓ ${label}` : label;
+        button.replaceChildren(
+          createElement('span', 'day-mark', done ? '✓' : ''),
+          createElement('span', 'day-label', label)
+        );
       }
 
-      item.querySelector('.streak').textContent = `연속 ${countStreak(habit.dates)}일`;
+      // 오늘 하면 하트가, 연속 기록이 있으면 불꽃이 켜진다.
+      const streak = countStreak(habit.dates);
+      item.querySelector('.heart').replaceChildren(
+        createSprite(HEART, doneToday ? COLORS : { ...COLORS, r: COLORS.g, w: COLORS.g })
+      );
+      item.querySelector('.flame').replaceChildren(
+        createSprite(FLAME, streak > 0 ? COLORS : { ...COLORS, o: COLORS.g, y: COLORS.g })
+      );
+      item.querySelector('.streak').textContent = `연속 ${streak}일`;
     }
 
     function renderCount() {
       const done = habits.filter((habit) => habit.dates.includes(shownDate)).length;
       todayCount.textContent = `${done}/${habits.length} 완료`;
+
+      // 습관 하나가 에너지 한 칸. 모두 하면 고양이가 웃는다.
+      energy.replaceChildren(
+        ...habits.map((habit, index) => createElement('span', index < done ? 'on' : ''))
+      );
+      const allDone = habits.length > 0 && done === habits.length;
+      mascot.replaceChildren(createSprite(allDone ? CAT_HAPPY : CAT_NORMAL));
     }
 
     function render() {
@@ -231,8 +636,15 @@
       const item = button.closest('.habit');
       const habit = habits.find((other) => other.id === item.dataset.id);
 
-      if (button.classList.contains('delete-button')) {
-        if (!confirm(`"${habit.name}" 습관을 삭제할까요? 기록도 함께 지워집니다.`)) return;
+      const asking = button.classList.contains('delete-button');
+      if (asking || button.classList.contains('cancel-delete-button')) {
+        item.querySelector('.habit-footer').hidden = asking;
+        item.querySelector('.delete-confirm').hidden = !asking;
+        item.querySelector(asking ? '.cancel-delete-button' : '.delete-button').focus();
+        return;
+      }
+
+      if (button.classList.contains('confirm-delete-button')) {
         habits = habits.filter((other) => other !== habit);
         item.remove();
       } else {
