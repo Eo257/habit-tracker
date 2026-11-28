@@ -5,7 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>습관 트래커</title>
   <style>
-    /* 디자인은 3단계에서 작성한다. */
+    /* 체크 상태를 보여주는 최소 스타일. 나머지 디자인은 3단계에서 작성한다. */
+    .week {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .day {
+      min-width: 56px;
+      background: #ddd;
+    }
+
+    .day[aria-pressed="true"] {
+      background: #1e7d32;
+      color: #fff;
+    }
   </style>
 </head>
 <body>
@@ -13,7 +30,7 @@
     <h1>습관 트래커</h1>
 
     <!-- 오늘 완료 수 -->
-    <p id="today-count">0/2 완료</p>
+    <p id="today-count">0/0 완료</p>
 
     <!-- 습관 추가 -->
     <form id="add-form">
@@ -21,43 +38,221 @@
       <button type="submit">추가</button>
     </form>
 
-    <!-- 습관 목록 (아래 두 항목은 예시이며 2단계에서 지운다) -->
-    <ul id="habit-list">
-      <li class="habit">
-        <h2 class="habit-name">물 마시기</h2>
-        <button type="button" class="today-button" aria-pressed="false">오늘 체크</button>
-        <ol class="week" aria-label="지난 7일">
-          <li><button type="button" class="day" aria-pressed="false">6일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">5일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">4일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">3일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">2일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">어제</button></li>
-          <li><button type="button" class="day" aria-pressed="false">오늘</button></li>
-        </ol>
-        <p class="streak">연속 0일</p>
-        <button type="button" class="delete-button">삭제</button>
-      </li>
-      <li class="habit">
-        <h2 class="habit-name">운동</h2>
-        <button type="button" class="today-button" aria-pressed="false">오늘 체크</button>
-        <ol class="week" aria-label="지난 7일">
-          <li><button type="button" class="day" aria-pressed="false">6일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">5일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">4일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">3일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">2일 전</button></li>
-          <li><button type="button" class="day" aria-pressed="false">어제</button></li>
-          <li><button type="button" class="day" aria-pressed="false">오늘</button></li>
-        </ol>
-        <p class="streak">연속 0일</p>
-        <button type="button" class="delete-button">삭제</button>
-      </li>
-    </ul>
+    <!-- 습관 목록 -->
+    <ul id="habit-list"></ul>
   </main>
 
   <script>
-    // 기능은 2단계에서 작성한다.
+    const STORAGE_KEY = 'habits';
+    const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+    const form = document.getElementById('add-form');
+    const input = document.getElementById('habit-input');
+    const list = document.getElementById('habit-list');
+    const todayCount = document.getElementById('today-count');
+
+    let habits = loadHabits();
+    let shownDate = toDateKey(new Date()); // 지금 화면이 기준으로 삼은 날짜
+
+    // ---- 날짜 ----
+
+    // 컴퓨터의 현지 시간 기준 YYYY-MM-DD
+    function toDateKey(date) {
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${date.getFullYear()}-${month}-${day}`;
+    }
+
+    function daysBefore(date, count) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate() - count);
+    }
+
+    // 왼쪽(첫 번째)이 오늘, 오른쪽으로 갈수록 하루씩 이전
+    function lastSevenDays() {
+      const today = new Date();
+      return [0, 1, 2, 3, 4, 5, 6].map((count) => daysBefore(today, count));
+    }
+
+    // 오늘(아직 안 했으면 어제)부터 거꾸로 며칠 연속 체크했는지 센다.
+    function countStreak(dates) {
+      const checked = new Set(dates);
+      const today = new Date();
+      let offset = checked.has(toDateKey(today)) ? 0 : 1;
+      let streak = 0;
+      while (checked.has(toDateKey(daysBefore(today, offset)))) {
+        streak += 1;
+        offset += 1;
+      }
+      return streak;
+    }
+
+    // ---- 저장·불러오기 ----
+
+    function isValidHabit(habit) {
+      return habit !== null
+        && typeof habit === 'object'
+        && typeof habit.id === 'string'
+        && typeof habit.name === 'string'
+        && Array.isArray(habit.dates)
+        && habit.dates.every((date) => typeof date === 'string' && DATE_PATTERN.test(date));
+    }
+
+    function loadHabits() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return Array.isArray(saved) ? saved.filter(isValidHabit) : [];
+      } catch (error) {
+        console.warn('저장된 습관을 읽지 못해 빈 목록으로 시작합니다.', error);
+        return [];
+      }
+    }
+
+    function saveHabits() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+      } catch (error) {
+        console.error('습관을 저장하지 못했습니다.', error);
+        alert('습관을 저장하지 못했습니다. 브라우저의 저장 공간 설정을 확인하세요.');
+      }
+    }
+
+    function createId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    // ---- 화면 그리기 ----
+
+    function createElement(tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text !== undefined) element.textContent = text;
+      return element;
+    }
+
+    function createButton(className, text) {
+      const button = createElement('button', className, text);
+      button.type = 'button';
+      return button;
+    }
+
+    function createHabitElement(habit) {
+      const item = createElement('li', 'habit');
+      item.dataset.id = habit.id;
+
+      const week = createElement('ol', 'week');
+      week.setAttribute('aria-label', '지난 7일');
+      for (const date of lastSevenDays()) {
+        const button = createButton('day');
+        button.dataset.date = toDateKey(date);
+        const cell = document.createElement('li');
+        cell.append(button);
+        week.append(cell);
+      }
+
+      item.append(
+        createElement('h2', 'habit-name', habit.name),
+        createButton('today-button'),
+        week,
+        createElement('p', 'streak'),
+        createButton('delete-button', '삭제')
+      );
+      updateHabitElement(item, habit);
+      return item;
+    }
+
+    // 체크 상태에 따라 바뀌는 부분만 갱신한다. 버튼을 새로 만들지 않아 키보드 위치가 유지된다.
+    function updateHabitElement(item, habit) {
+      const checked = new Set(habit.dates);
+      const doneToday = checked.has(shownDate);
+
+      const todayButton = item.querySelector('.today-button');
+      todayButton.setAttribute('aria-pressed', String(doneToday));
+      todayButton.textContent = doneToday ? '✓ 오늘 완료' : '오늘 체크';
+
+      for (const button of item.querySelectorAll('.day')) {
+        const key = button.dataset.date;
+        const done = checked.has(key);
+        const [, month, day] = key.split('-').map(Number);
+        const label = key === shownDate ? '오늘' : `${month}/${day}`;
+        button.setAttribute('aria-pressed', String(done));
+        button.setAttribute('aria-label', `${month}월 ${day}일 ${done ? '함' : '안 함'}`);
+        button.textContent = done ? `✓ ${label}` : label;
+      }
+
+      item.querySelector('.streak').textContent = `연속 ${countStreak(habit.dates)}일`;
+    }
+
+    function renderCount() {
+      const done = habits.filter((habit) => habit.dates.includes(shownDate)).length;
+      todayCount.textContent = `${done}/${habits.length} 완료`;
+    }
+
+    function render() {
+      shownDate = toDateKey(new Date());
+      list.replaceChildren(...habits.map(createHabitElement));
+      renderCount();
+    }
+
+    // 날짜가 바뀌었으면 새 날짜 기준으로 다시 그리고 true를 돌려준다.
+    function refreshIfDateChanged() {
+      if (toDateKey(new Date()) === shownDate) return false;
+      render();
+      return true;
+    }
+
+    // ---- 이벤트 ----
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+
+      const name = input.value.trim();
+      if (name !== '') {
+        habits.push({ id: createId(), name, dates: [] });
+        saveHabits();
+        render();
+        input.value = '';
+      }
+      input.focus();
+    });
+
+    // 한글 조합 중의 Enter로 폼이 두 번 제출되지 않게 막는다.
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) {
+        event.preventDefault();
+      }
+    });
+
+    list.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      // 날짜가 지난 화면에서 누른 것은 반영하지 않고 새 화면을 보여준다.
+      if (refreshIfDateChanged()) return;
+
+      const item = button.closest('.habit');
+      const habit = habits.find((other) => other.id === item.dataset.id);
+
+      if (button.classList.contains('delete-button')) {
+        if (!confirm(`"${habit.name}" 습관을 삭제할까요? 기록도 함께 지워집니다.`)) return;
+        habits = habits.filter((other) => other !== habit);
+        item.remove();
+      } else {
+        const key = button.classList.contains('today-button') ? shownDate : button.dataset.date;
+        habit.dates = habit.dates.includes(key)
+          ? habit.dates.filter((date) => date !== key)
+          : [...habit.dates, key].sort();
+        updateHabitElement(item, habit);
+      }
+      saveHabits();
+      renderCount();
+    });
+
+    // 화면으로 돌아왔을 때 날짜가 바뀌었는지 확인한다.
+    window.addEventListener('focus', refreshIfDateChanged);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshIfDateChanged();
+    });
+
+    render();
   </script>
 </body>
 </html>
